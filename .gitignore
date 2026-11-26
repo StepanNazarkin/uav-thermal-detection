@@ -1,0 +1,28 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data & Model Artifacts (никогда не льём в Git)
+data/
+checkpoints/
+outputs/
+runs/
+*.pth
+*.pt
+*.ckpt
+*.onnx
+*.zip
+*.tar.gz
+
+# Ruff cache
+.ruff_cache/
