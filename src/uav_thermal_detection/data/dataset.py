@@ -36,7 +36,7 @@ class ThermalDetectionDataset(Dataset):
 
         with Image.open(self.images_dir / img_info["file_name"]) as img:
             image = img.convert("RGB")
-        
+
         anns = self.anns_by_image.get(img_info["id"], [])
         boxes = []
         labels = []
@@ -57,12 +57,15 @@ class ThermalDetectionDataset(Dataset):
         target = {
             "boxes": boxes_tensor,
             "labels": labels_tensor,
-            "image_id": torch.tensor(img_info["id"], dtype=torch.int64)
+            "image_id": torch.tensor(img_info["id"], dtype=torch.int64),
         }
         return image_tensor, target
 
+
 Sample = tuple[torch.Tensor, dict[str, torch.Tensor]]
 
-def collate_fn(batch: list[Sample]) -> tuple[tuple[torch.Tensor, ...], tuple[dict[str, torch.Tensor], ...]]:
+
+def collate_fn(
+    batch: list[Sample],
+) -> tuple[tuple[torch.Tensor, ...], tuple[dict[str, torch.Tensor], ...]]:
     return tuple(zip(*batch))
-        
