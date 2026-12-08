@@ -13,10 +13,10 @@ wheels/
 .ipynb_checkpoints/
 
 # Data & Model Artifacts (никогда не льём в Git)
-data/
-checkpoints/
-outputs/
-runs/
+/data/
+/checkpoints/
+/outputs/
+/runs/
 *.pth
 *.pt
 *.ckpt
