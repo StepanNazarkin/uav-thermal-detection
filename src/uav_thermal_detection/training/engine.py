@@ -22,7 +22,9 @@ def train_one_epoch(
 
         optimizer.zero_grad()
 
-        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp and device.type == "cuda"):
+        with torch.amp.autocast(
+            "cuda", dtype=torch.float16, enabled=use_amp and device.type == "cuda"
+        ):
             loss_dict = model(images, targets)
             loss = sum(loss_dict.values())
 
@@ -32,6 +34,7 @@ def train_one_epoch(
         total_loss += loss.item()
 
     return total_loss / len(dataloader)
+
 
 @torch.no_grad()
 def evaluate(
@@ -46,11 +49,12 @@ def evaluate(
     for images, targets in tqdm(dataloader, desc="Val", leave=False):
         images = [img.to(device) for img in images]
 
-        with torch.amp.autocast("cuda", dtype=torch.float16, enabled=use_amp and device.type == "cuda"):
+        with torch.amp.autocast(
+            "cuda", dtype=torch.float16, enabled=use_amp and device.type == "cuda"
+        ):
             preds = model(images)
 
         preds_cpu = [{k: v.cpu() for k, v in p.items()} for p in preds]
         metric.update(preds_cpu, list(targets))
 
     return metric.compute()
-

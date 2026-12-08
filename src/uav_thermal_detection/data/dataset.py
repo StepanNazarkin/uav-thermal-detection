@@ -1,6 +1,8 @@
 import json
 from pathlib import Path
 
+import albumentations as A
+import numpy as np
 import torch
 from PIL import Image
 from torch.utils.data import Dataset
@@ -45,9 +47,17 @@ class ThermalDetectionDataset(Dataset):
             boxes.append([x, y, x + w, y + h])
             labels.append(ann["category_id"])
 
+        if self.transforms is not None:
+            image_np = np.array(image)
+            transformed = self.transforms(image=image_np, bboxes=boxes, labels=labels)
+            if len(transformed["bboxes"]) != 0:
+                image = transformed["image"]
+                boxes = transformed["bboxes"]
+                labels = [int(lbl) for lbl in transformed["labels"]]
+
         image_tensor = F.to_tensor(image)
 
-        if boxes:
+        if len(boxes) > 0:
             boxes_tensor = torch.tensor(boxes, dtype=torch.float32)
         else:
             boxes_tensor = torch.zeros((0, 4), dtype=torch.float32)
@@ -63,6 +73,28 @@ class ThermalDetectionDataset(Dataset):
 
 
 Sample = tuple[torch.Tensor, dict[str, torch.Tensor]]
+
+
+def get_train_transforms() -> A.Compose:
+    return A.Compose(
+        [
+            A.HorizontalFlip(p=0.5),
+            A.RandomBrightnessContrast(
+                brightness_limit=0.15, contrast_limit=0.15, p=0.5
+            ),
+            A.Affine(
+                scale=(0.9, 1.1),
+                translate_percent=(-0.05, 0.05),
+                rotate=(-10, 10),
+                p=0.3,
+            ),
+        ],
+        bbox_params=A.BboxParams(
+            format="pascal_voc",
+            label_fields=["labels"],
+            min_visibility=0.3,
+        ),
+    )
 
 
 def collate_fn(
