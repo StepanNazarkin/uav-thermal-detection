@@ -1,4 +1,6 @@
-from fastapi import HTTPException, Request, status
+from typing import Annotated
+
+from fastapi import Depends, File, HTTPException, Request, UploadFile, status
 
 from uav_thermal_detection.api.service import ThermalDetector
 
@@ -11,3 +13,7 @@ def get_detector(request: Request) -> ThermalDetector:
             detail="Detector model is not loaded"
         )
     return detector
+
+DetectorDep = Annotated[ThermalDetector, Depends(get_detector)]
+
+ImageFileDep = Annotated[UploadFile, File(description="Thermal frame file")]
