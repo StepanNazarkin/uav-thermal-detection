@@ -17,7 +17,9 @@ class ThermalDetector:
         self.imgsz = imgsz
         self.model = YOLO(str(weights_path))
 
-    def _run_inference(self, image: Image.Image, conf: float) -> tuple[Results, int, int, float]:
+    def _run_inference(
+        self, image: Image.Image, conf: float
+    ) -> tuple[Results, int, int, float]:
         rgb = image.convert("RGB")
         width, height = rgb.size
 
@@ -44,15 +46,15 @@ class ThermalDetector:
                         class_id=class_id,
                         class_name=class_name,
                         confidence=confidence,
-                        bbox=bbox
+                        bbox=bbox,
                     )
                 )
 
         return PredictResponse(
-            image_width=width, 
-            image_height=height, 
+            image_width=width,
+            image_height=height,
             inference_time_ms=inference_time_ms,
-            detections=detections
+            detections=detections,
         )
 
     def predict_annotated(self, image: Image.Image, conf: float = 0.35) -> bytes:

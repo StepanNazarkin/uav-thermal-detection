@@ -24,7 +24,9 @@ def _parse_image(file_bytes: bytes) -> Image.Image:
             detail="Invalid image file",
         ) from exc
 
+
 router = APIRouter(prefix="/uav-thermal-detector")
+
 
 @router.get("/health", response_model=HealthResponse, tags=["Health"])
 def get_health(request: Request) -> HealthResponse:
@@ -35,6 +37,7 @@ def get_health(request: Request) -> HealthResponse:
         model_loaded=model_loaded,
     )
 
+
 @router.get("/ready", response_model=HealthResponse, tags=["Health"])
 def get_ready(detector: DetectorDep) -> HealthResponse:
     return HealthResponse(
@@ -42,10 +45,12 @@ def get_ready(detector: DetectorDep) -> HealthResponse:
         model_loaded=True,
     )
 
+
 @router.post(
     "/predict",
     response_model=PredictResponse,
     status_code=status.HTTP_200_OK,
+    tags=["Detection"],
 )
 def predict(
     file: ImageFileDep,
@@ -55,10 +60,13 @@ def predict(
     image = _parse_image(file.file.read())
     return detector.predict(image, conf=conf)
 
+
 @router.post(
     "/predict/image",
-    response_model=PredictResponse,
+    response_class=Response,
     status_code=status.HTTP_200_OK,
+    responses={200: {"content": {"image/jpeg": {}}}},
+    tags=["Detection"],
 )
 def predict_image(
     file: ImageFileDep,

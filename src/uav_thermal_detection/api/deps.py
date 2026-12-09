@@ -10,9 +10,10 @@ def get_detector(request: Request) -> ThermalDetector:
     if detector is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Detector model is not loaded"
+            detail="Detector model is not loaded",
         )
     return detector
+
 
 DetectorDep = Annotated[ThermalDetector, Depends(get_detector)]
 
