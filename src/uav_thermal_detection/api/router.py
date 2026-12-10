@@ -24,6 +24,7 @@ def _parse_image(file_bytes: bytes) -> Image.Image:
     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
     return Image.fromarray(rgb)
 
+
 router = APIRouter(prefix="/uav-thermal-detector")
 
 
