@@ -1,8 +1,8 @@
-import io
-
+import cv2
+import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request, status
 from fastapi.responses import Response
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 from uav_thermal_detection.api.deps import DetectorDep, ImageFileDep
 from uav_thermal_detection.api.schema import HealthResponse, PredictResponse
@@ -14,15 +14,15 @@ def _parse_image(file_bytes: bytes) -> Image.Image:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Uploaded file is empty",
         )
-    try:
-        image = Image.open(io.BytesIO(file_bytes))
-        image.load()
-        return image
-    except (UnidentifiedImageError, OSError) as exc:
+    arr = np.frombuffer(file_bytes, dtype=np.uint8)
+    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if bgr is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid image file",
-        ) from exc
+        )
+    rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+    return Image.fromarray(rgb)
 
 
 router = APIRouter(prefix="/uav-thermal-detector")
