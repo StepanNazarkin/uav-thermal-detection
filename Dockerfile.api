@@ -1,0 +1,31 @@
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /app
+
+RUN uv pip install --system --no-cache torch torchvision --index-url https://download.pytorch.org/whl/cpu
+RUN uv pip install --system --no-cache fastapi "uvicorn[standard]" python-multipart ultralytics opencv-python-headless pillow --extra-index-url https://download.pytorch.org/whl/cpu
+COPY pyproject.toml README.md ./
+COPY src/ src/
+RUN uv pip install --system --no-cache --no-deps .
+COPY checkpoints/best_yolo.pt checkpoints/best_yolo.pt
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+ENV MODEL_PATH=/app/checkpoints/best_yolo.pt
+ENV MODEL_IMGSZ=800
+ENV YOLO_CONFIG_DIR=/tmp/Ultralytics
+
+RUN useradd -m appuser
+USER appuser
+
+EXPOSE 8000
+
+CMD ["uvicorn", "uav_thermal_detection.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
