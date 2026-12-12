@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uav-thermal-detector-deployment
+  labels:
+    app: uav-thermal-detector
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: uav-thermal-detector
+  template:
+    metadata:
+      labels:
+        app: uav-thermal-detector
+    spec:
+      containers:
+      - name: uav-thermal-detector
+        image: uav-thermal-api:v1
+        imagePullPolicy: IfNotPresent
+        env:
+        - name: MODEL_PATH
+          value: "/app/checkpoints/best_yolo.pt"
+        - name: MODEL_IMGSZ
+          value: "800"
+        - name: YOLO_CONFIG_DIR
+          value: "/tmp/Ultralytics"
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "500m"
+          limits:
+            memory: "2Gi"
+            cpu: "2000m"
+        ports:
+        - containerPort: 8000
+        readinessProbe:
+          httpGet:
+            path: /uav-thermal-detector/ready
+            port: 8000
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /uav-thermal-detector/health
+            port: 8000
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          failureThreshold: 3
