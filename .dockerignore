@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.ruff_cache
+__pycache__
+.pytest_cache
+data/
+notebooks/
+outputs/
+runs/
+tests/
+scripts/
+checkpoints/*
+!checkpoints/best_yolo.pt
