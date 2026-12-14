@@ -10,6 +10,9 @@ requires-python = ">=3.12"
 dependencies = [
     "albumentations>=2.0.8",
     "fastapi>=0.166.0",
+    "httpx>=0.29.0",
+    "imageio>=2.38.2",
+    "imageio-ffmpeg>=0.8.2",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "opencv-python-headless>=5.1.0.95",
@@ -18,6 +21,7 @@ dependencies = [
     "pycocotools>=2.0.11",
     "python-multipart>=0.0.34",
     "seaborn>=0.13.2",
+    "streamlit>=1.68.0",
     "torch>=2.15.0",
     "torchmetrics>=1.9.0",
     "torchvision>=0.29.2",
