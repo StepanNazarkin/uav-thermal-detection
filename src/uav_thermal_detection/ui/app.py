@@ -2,20 +2,19 @@ import os
 from collections import Counter
 from pathlib import Path
 
-import cv2
 import httpx
-import numpy as np
 import streamlit as st
 
-BASE_URL = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/") + "/uav-thermal-detector"
+from uav_thermal_detection.ui.client import (
+    check_health,
+    predict_image,
+    process_video,
+    to_grayscale_jpeg,
+)
 
-def to_grayscale_jpeg(raw_bytes: bytes) -> bytes:
-    arr = np.frombuffer(raw_bytes, dtype=np.uint8)
-    gray = cv2.imdecode(arr, cv2.IMREAD_GRAYSCALE)
-    if gray is None:
-        return raw_bytes
-    ok, buf = cv2.imencode(".jpg", gray)
-    return buf.tobytes() if ok else raw_bytes
+BASE_URL = (
+    os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/") + "/uav-thermal-detector"
+)
 
 st.set_page_config(
     page_title="UAV Thermal Detector",
@@ -24,30 +23,39 @@ st.set_page_config(
 )
 
 st.title("UAV Thermal Detector")
-st.caption("Best results on high-altitude (60–130m) grayscale White-Hot UAV thermal imagery (HIT-UAV domain).")
+st.caption(
+    "Best results on high-altitude (60–130m) grayscale White-Hot UAV thermal imagery (HIT-UAV domain)."
+)
 
 st.markdown(
-    "<style>.block-container { max-width: 1500px; }</style>",
+    """<style>
+    .block-container { max-width: 1500px; }
+    [data-testid="stVideo"] video { max-height: 550px; width: auto; margin: 0 auto; }
+    </style>""",
     unsafe_allow_html=True,
 )
 
 with st.sidebar:
     page = st.radio("Page", ["Image", "Video"])
     conf = st.slider("Confidence", 0.05, 0.95, 0.35)
+    frame_step = (
+        st.slider("Process every N-th frame", 1, 10, 3) if page == "Video" else 1
+    )
     to_grayscale = st.checkbox(
         "Convert to grayscale (White-Hot)",
         value=False,
         help="Useful for false-color thermal palettes (e.g. Ironbow/Inferno).",
     )
-    try:
-        health_resp = httpx.get(f"{BASE_URL}/health", timeout=3.0)
-        health_resp.raise_for_status()
-        health = health_resp.json()
-        if health.get("status") == "ok" and health.get("model_loaded"):
-            st.badge("API Online • Model Ready", icon=":material/check_circle:", color="green")
-        else:
-            st.badge("API Online • Model Not Loaded", icon=":material/warning:", color="orange")
-    except httpx.HTTPError:
+    api_status = check_health(BASE_URL)
+    if api_status == "ok":
+        st.badge(
+            "API Online • Model Ready", icon=":material/check_circle:", color="green"
+        )
+    elif api_status == "degraded":
+        st.badge(
+            "API Online • Model Not Loaded", icon=":material/warning:", color="orange"
+        )
+    else:
         st.badge("API Offline", icon=":material/error:", color="red")
 
 dynamic_block = st.container(border=True)
@@ -74,32 +82,18 @@ with dynamic_block:
             if st.button("Detect objects", type="primary"):
                 with st.spinner("Detecting..."):
                     try:
-                        files = {
-                            "file": (
-                                uploaded_image.name,
-                                img_bytes,
-                                "image/jpeg" if to_grayscale else uploaded_image.type,
-                            )
-                        }
-                        response = httpx.post(
-                            f"{BASE_URL}/predict",
-                            files=files,
-                            params={"conf": conf},
-                            timeout=30.0,
+                        data, annotated_bytes = predict_image(
+                            BASE_URL,
+                            uploaded_image.name,
+                            img_bytes,
+                            "image/jpeg" if to_grayscale else uploaded_image.type,
+                            conf=conf,
                         )
-                        response_img = httpx.post(
-                            f"{BASE_URL}/predict/image",
-                            files=files,
-                            params={"conf": conf},
-                            timeout=30.0,
-                        )
-                        response.raise_for_status()
-                        response_img.raise_for_status()
 
                         st.session_state["img_result"] = {
                             "file_id": uploaded_image.file_id,
-                            "data": response.json(),
-                            "image_bytes": response_img.content,
+                            "data": data,
+                            "image_bytes": annotated_bytes,
                             "filename": f"detected_{Path(uploaded_image.name).stem}.jpg",
                         }
                     except httpx.HTTPError as e:
@@ -127,7 +121,9 @@ with dynamic_block:
                     col.metric(cls_name, counts.get(cls_name, 0))
 
                 if data["detections"]:
-                    st.dataframe(data["detections"], use_container_width=True, hide_index=True)
+                    st.dataframe(
+                        data["detections"], use_container_width=True, hide_index=True
+                    )
                 else:
                     st.info("No objects detected at the current confidence threshold.")
 
@@ -141,3 +137,65 @@ with dynamic_block:
                     st.json(data)
     else:
         st.subheader("Detect objects on video")
+        _, center_col, _ = st.columns([1, 2, 1])
+        with center_col:
+            uploaded_video = st.file_uploader(
+                "Upload Video", type=["mp4", "avi", "mov"]
+            )
+
+        if uploaded_video is not None:
+            col1, col2 = st.columns(2)
+            with col1:
+                st.video(uploaded_video)
+
+            if st.button("Detect objects", type="primary"):
+                progress_bar = st.progress(0.0)
+                preview = col2.empty()
+
+                def on_frame(progress: float, rgb) -> None:
+                    progress_bar.progress(progress)
+                    preview.image(
+                        rgb, caption="Processing...", use_container_width=True
+                    )
+
+                try:
+                    out_bytes, stats = process_video(
+                        BASE_URL,
+                        uploaded_video.getvalue(),
+                        conf=conf,
+                        frame_step=frame_step,
+                        to_grayscale=to_grayscale,
+                        on_frame=on_frame,
+                    )
+                    st.session_state["video_result"] = {
+                        "file_id": uploaded_video.file_id,
+                        "video_bytes": out_bytes,
+                        "stats": stats,
+                        "filename": f"detected_{Path(uploaded_video.name).stem}.mp4",
+                    }
+                except (httpx.HTTPError, ValueError) as e:
+                    st.error(f"Video processing error: {e}")
+                finally:
+                    progress_bar.empty()
+                    preview.empty()
+
+            video_result = st.session_state.get("video_result")
+            if video_result and video_result["file_id"] == uploaded_video.file_id:
+                stats = video_result["stats"]
+                with col2:
+                    st.video(video_result["video_bytes"])
+
+                m1, m2, m3 = st.columns(3)
+                m1.metric(
+                    "Processed Frames",
+                    f"{stats['processed_frames']} / {stats['total_frames']}",
+                )
+                m2.metric("Output FPS", stats["out_fps"])
+                m3.metric("Total Time", f"{stats['elapsed_s']} s")
+
+                st.download_button(
+                    "Download annotated video",
+                    data=video_result["video_bytes"],
+                    file_name=video_result["filename"],
+                    mime="video/mp4",
+                )
