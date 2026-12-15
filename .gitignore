@@ -12,9 +12,9 @@ wheels/
 # Jupyter
 .ipynb_checkpoints/
 
-# Data & Model Artifacts (никогда не льём в Git)
+# Data & Model Artifacts
 /data/
-/checkpoints/
+/checkpoints/*
 /outputs/
 /runs/
 *.pth
@@ -26,3 +26,5 @@ wheels/
 
 # Ruff cache
 .ruff_cache/
+
+!checkpoints/best_yolo.pt

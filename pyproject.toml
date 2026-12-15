@@ -1,11 +1,9 @@
 [project]
 name = "uav-thermal-detection"
 version = "0.1.0"
-description = "Add your description here"
+description = "UAV thermal object detection service (YOLO11, FastAPI, Streamlit, Docker, Kubernetes)"
 readme = "README.md"
-authors = [
-    { name = "StepanNazarkin", email = "nazarkinstephan@gmail.com" }
-]
+
 requires-python = ">=3.12"
 dependencies = [
     "albumentations>=2.0.8",
