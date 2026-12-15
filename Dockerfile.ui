@@ -1,0 +1,28 @@
+FROM python:3.12-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgl1 \
+    libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN uv pip install --system --no-cache "streamlit>=1.68.0" httpx opencv-python-headless numpy imageio imageio-ffmpeg
+
+COPY pyproject.toml README.md ./
+COPY src/ src/
+COPY .streamlit ./.streamlit
+
+RUN uv pip install --system --no-cache --no-deps .
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+RUN useradd -m appuser
+USER appuser
+
+EXPOSE 8501
+
+CMD ["streamlit", "run", "src/uav_thermal_detection/ui/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true"]
