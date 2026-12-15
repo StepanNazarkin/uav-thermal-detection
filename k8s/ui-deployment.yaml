@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: uav-thermal-detector-ui-deployment
+  labels:
+    app: uav-thermal-detector-ui
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: uav-thermal-detector-ui
+  template:
+    metadata:
+      labels:
+        app: uav-thermal-detector-ui
+    spec:
+      containers:
+      - name: uav-thermal-detector-ui
+        image: uav-thermal-ui:v1
+        imagePullPolicy: IfNotPresent
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "100m"
+          limits:
+            memory: "1Gi"
+            cpu: "1000m"
+        ports:
+        - containerPort: 8501
+        readinessProbe:
+          httpGet:
+            path: /_stcore/health
+            port: 8501
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /_stcore/health
+            port: 8501
+          initialDelaySeconds: 15
+          periodSeconds: 20
+          failureThreshold: 3
+        env:
+          - name: API_URL
+            value: "http://uav-thermal-detector-service:8000"
